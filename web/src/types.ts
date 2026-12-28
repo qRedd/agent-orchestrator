@@ -86,6 +86,7 @@ export interface Job {
   cwd: string;
   prompt: string;
   claim: string | null;
+  original_request?: string | null;
   files: string[];
   diff_present: boolean;
   diff_text: string | null;

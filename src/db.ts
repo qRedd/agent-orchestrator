@@ -18,6 +18,7 @@ export interface JobRecord {
   cwd: string;
   prompt: string;
   claim: string | null;
+  original_request?: string | null;
   files_json: string | null;
   diff_present: number;
   diff_text: string | null;
@@ -107,6 +108,9 @@ export class JobStore {
     if (!cols.some((c) => c.name === 'routing_json')) {
       this.db.exec('ALTER TABLE jobs ADD COLUMN routing_json TEXT;');
     }
+    if (!cols.some((c) => c.name === 'original_request')) {
+      this.db.exec('ALTER TABLE jobs ADD COLUMN original_request TEXT;');
+    }
     if (!cols.some((c) => c.name === 'content_key')) {
       this.db.exec('ALTER TABLE jobs ADD COLUMN content_key TEXT;');
     }
@@ -145,12 +149,12 @@ export class JobStore {
         id, caller, target, source, type, model, status, cwd, prompt, claim,
         files_json, diff_present, diff_text, response_text, structured_json, verdict,
         denied_actions_json, usage_json, context_json, hashes_ok, error, duration_ms, pid,
-        output_image_path, image_meta_json, routing_json, content_key, created_at, started_at, finished_at
+        output_image_path, image_meta_json, routing_json, content_key, original_request, created_at, started_at, finished_at
       ) VALUES (
         ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
         ?, ?, ?, ?, ?, ?,
         ?, ?, ?, ?, ?, ?, ?,
-        ?, ?, ?, ?, ?, ?, ?
+        ?, ?, ?, ?, ?, ?, ?, ?
       )
     `);
     stmt.run(
@@ -158,7 +162,7 @@ export class JobStore {
       job.cwd, job.prompt, job.claim, job.files_json, job.diff_present, job.diff_text,
       job.response_text, job.structured_json, job.verdict, job.denied_actions_json,
       job.usage_json, job.context_json, job.hashes_ok, job.error, job.duration_ms, job.pid,
-      job.output_image_path, job.image_meta_json, job.routing_json ?? null, job.content_key ?? null, job.created_at, job.started_at, job.finished_at
+      job.output_image_path, job.image_meta_json, job.routing_json ?? null, job.content_key ?? null, job.original_request ?? null, job.created_at, job.started_at, job.finished_at
     );
   }
 

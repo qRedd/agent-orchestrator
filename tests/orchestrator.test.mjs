@@ -706,3 +706,39 @@ test('MCP client: deleted, finished late and aborted requests are reported as th
   for (let i = 0; i < 30 && cancelled.length === 0; i++) await new Promise((r) => setTimeout(r, 50));
   assert.deepEqual(cancelled, ['active'], 'cancelled exactly once');
 });
+
+test('queue: agy runs only after its guard is confirmed; waiting for it can be cancelled', async (t) => {
+  const dir = tempDir(t, 'guard', () => store.close());
+  const store = new JobStore(path.join(dir, 'db.sqlite'));
+  const calls = [];
+  const run = async (i) => { calls.push(i); return { ok: true, status: 'completed', prompt: 'p', responseText: 'r', verdict: { verdict: 'PASS', summary: 's', issues: [] }, deniedActions: null, usage: null, contextInfo: null, rateLimits: null, hashesOk: null, error: null, durationMs: 1 }; };
+  const queue = new OrchestratorQueue(store, 1, { fetchAgyUsage: async () => null, runGenerateImage: run, runAskAgent: run, runCrossVerify: run });
+  let checks = 0;
+  queue.confirmGuard = async () => { checks++; return 'GUARD_BROKEN: test'; };
+  const ask = (target) => queue.enqueueAsk({ caller: 'user', source: 'ui', target, prompt: 'x' });
+
+  for (const job of [ask('antigravity'), queue.enqueueGenerateImage({ caller: 'user', source: 'ui', prompt: 'x' })]) {
+    const r = await job.done;
+    assert.deepEqual([r.status, r.error], ['error', 'GUARD_BROKEN: test']);
+  }
+  assert.deepEqual([calls.length, checks], [0, 2]);
+  assert.equal((await ask('claude').done).status, 'completed');
+  assert.equal(checks, 2, 'Claude does not need it');
+
+  queue.confirmGuard = () => new Promise(() => {});
+  const waiting = ask('antigravity');
+  await new Promise((r) => setTimeout(r, 20));
+  queue.cancel(waiting.job.id);
+  assert.equal((await waiting.done).status, 'cancelled');
+
+  // The original request is stored, passed on, and part of what makes two checks the same.
+  queue.confirmGuard = async () => null;
+  fs.writeFileSync(path.join(dir, 'a.js'), 'a');
+  const req = { caller: 'claude', source: 'mcp', target: 'antigravity', claim: 'Suma este corectă.', cwd: dir, files: ['a.js'], originalRequest: 'Adună numerele.' };
+  const first = await queue.enqueueCrossVerify(req).done;
+  assert.deepEqual([first.original_request, calls.at(-1).originalRequest], ['Adună numerele.', 'Adună numerele.']);
+  assert.equal(queue.enqueueCrossVerify(req).reused, true);
+  const other = queue.enqueueCrossVerify({ ...req, originalRequest: 'Scade numerele.' });
+  assert.ok(!other.reused);
+  await other.done;
+});

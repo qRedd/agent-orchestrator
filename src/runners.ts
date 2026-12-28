@@ -85,6 +85,8 @@ export interface RunCrossVerifyInput {
   effort?: string;
   claudeAuth?: ClaudeAuth;
   claim: string;
+  /** What the user asked for, so that the check does not rest only on the claim of the agent that did the work. */
+  originalRequest?: string;
   cwd: string;
   files?: string[];
   diff?: string;
@@ -483,7 +485,7 @@ function spawnWithControl(
   });
 }
 
-function abortToOutput(reason: 'cancelled' | 'shutdown', prompt: string, stdout: string, durationMs: number, hashesOk: boolean | null): RunOutput {
+export function abortToOutput(reason: 'cancelled' | 'shutdown', prompt: string, stdout: string, durationMs: number, hashesOk: boolean | null): RunOutput {
   if (reason === 'shutdown') {
     return failOut('error', 'interrupted (orchestrator stopped)', durationMs, { prompt, responseText: stdout || null, hashesOk });
   }
@@ -554,7 +556,12 @@ export async function runCrossVerify(input: RunCrossVerifyInput): Promise<RunOut
     const promptParts: string[] = [
       `Check the following claim strictly against the material provided:`,
       `CLAIM: "${input.claim}"`,
+      'The claim may come from the agent that did the work. Test it; do not treat it as evidence.',
     ];
+    if (input.originalRequest?.trim()) {
+      promptParts.push(wrapInlineBlock('ORIGINAL REQUEST OF THE USER', input.originalRequest.trim()));
+      promptParts.push('Also judge whether the material does what the original request asks. Where it goes against the request, or handles a requirement wrongly or only in part, report an issue and return ISSUES, even if the claim itself is true. If a part of the request is not covered by this material at all, only mention it in the summary.');
+    }
     if (input.target === 'antigravity') {
       promptParts.push('Analyse ONLY the inline content below (with names and line numbers). You have NO file tools.');
       promptParts.push(...inlineSections);
@@ -573,7 +580,7 @@ export async function runCrossVerify(input: RunCrossVerifyInput): Promise<RunOut
         promptParts.push('Read the files you need (do not change any file) and return only the verdict, following the JSON schema.');
       }
     }
-    promptParts.push('Judge the claim in its ordinary sense, with all the inputs it explicitly covers. Mention a situation outside it in the summary, but do not let it change the verdict.');
+    promptParts.push('Judge the claim in its ordinary sense, with all the inputs it explicitly covers. Mention a situation outside it' + (input.originalRequest?.trim() ? ' and outside the original request' : '') + ' in the summary, but do not let it change the verdict.');
     promptParts.push('Write the summary and descriptions in the language of the claim. The summary has at most 3 sentences. Report each real problem once, with the shortest evidence that proves it.');
     promptParts.push(`If the verdict is INCONCLUSIVE because files or information are missing, start the summary with exactly "${MISSING_MATERIAL}:", in English.`);
     const prompt = promptParts.join('\n\n');

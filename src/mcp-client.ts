@@ -267,6 +267,7 @@ server.tool(
   'Send a claim with the given files or diff to the other agent (Claude or Antigravity/Gemini) for an independent, read-only check. NOTE: the content of the files and diff goes to the other AI provider.',
   {
     claim: z.string().min(1).describe('The claim to check'),
+    originalRequest: z.string().optional().describe('What the user asked for, word for word. Send it when the work answers a request, so that the check does not rest only on your own claim. Leave out secrets and personal data.'),
     cwd: z.string().min(1).describe('Absolute path of the project folder'),
     files: z.array(z.string()).optional().describe('Paths of the files to check (relative to cwd or absolute)'),
     diff: z.string().optional().describe('Git diff to check'),
@@ -290,6 +291,7 @@ server.tool(
         source: 'mcp',
         target,
         claim: args.claim,
+        originalRequest: args.originalRequest,
         cwd: args.cwd,
         files: args.files,
         diff: args.diff,

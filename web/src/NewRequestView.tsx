@@ -24,6 +24,7 @@ interface NewRequestViewProps {
   initialCwd: string;
   initialFilesText: string;
   initialDiffText: string;
+  initialOriginalRequest?: string;
   initialPromptText: string;
   initialAspect?: ImageAspect;
   initialFilename?: string;
@@ -39,6 +40,7 @@ export function NewRequestView(props: NewRequestViewProps) {
   const [cwd, setCwd] = useState(props.initialCwd);
   const [filesText, setFilesText] = useState(props.initialFilesText);
   const [diffText, setDiffText] = useState(props.initialDiffText);
+  const [originalRequest, setOriginalRequest] = useState(props.initialOriginalRequest ?? '');
   const [promptText, setPromptText] = useState(props.initialPromptText);
   const [aspect, setAspect] = useState<ImageAspect>(props.initialAspect ?? '1:1');
   const [filename, setFilename] = useState(props.initialFilename ?? '');
@@ -160,6 +162,7 @@ export function NewRequestView(props: NewRequestViewProps) {
               claim: promptText.trim(), cwd: cwd.trim(),
               files: files.length > 0 ? files : undefined,
               diff: diffText.trim() ? diffText : undefined,
+              originalRequest: originalRequest.trim() || undefined,
               timeoutSec,
             }
           : reqType === 'image'
@@ -316,6 +319,11 @@ export function NewRequestView(props: NewRequestViewProps) {
             <div className="field">
               <label htmlFor="diff-input">Diff (optional)</label>
               <textarea id="diff-input" rows={4} value={diffText} onChange={(e) => setDiffText(e.target.value)} className="mono" placeholder="diff --git a/file.js b/file.js ..." />
+            </div>
+            <div className="field">
+              <label htmlFor="original-input">Original request (optional)</label>
+              <textarea id="original-input" rows={3} value={originalRequest} onChange={(e) => setOriginalRequest(e.target.value)} placeholder="Limit the discount to 50% and keep two decimals." />
+              <span className="field-hint">What you first asked for. The check then also looks at whether the code does it, not only at the claim.</span>
             </div>
           </>
         )}

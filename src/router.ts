@@ -34,7 +34,7 @@ export interface Routing {
   attempts: RouteAttempt[];
 }
 
-const ROUTES: Record<AgentName, Record<Difficulty, Route>> = {
+export const ROUTES: Record<AgentName, Record<Difficulty, Route>> = {
   claude: {
     simple: { model: 'sonnet', effort: 'low' },
     normal: { model: 'sonnet', effort: 'medium' },
@@ -92,8 +92,8 @@ export function asksAboutUnsentFiles(text: string): boolean {
 }
 
 /** Null when a file is refused or cannot be read: the runner then reports the real problem. */
-export function contentKey(target: AgentName, model: string, claim: string, cwd: string, files: string[] | undefined, diff: string | undefined): string | null {
-  const hash = crypto.createHash('sha256').update(JSON.stringify(['v3', target, model, claim.trim(), path.resolve(cwd), diff ?? '']));
+export function contentKey(target: AgentName, model: string, claim: string, cwd: string, files: string[] | undefined, diff: string | undefined, originalRequest?: string): string | null {
+  const hash = crypto.createHash('sha256').update(JSON.stringify(['v4', target, model, claim.trim(), path.resolve(cwd), diff ?? '', originalRequest?.trim() ?? '']));
   try {
     const found = new Map<string, string>();
     for (const f of files ?? []) {

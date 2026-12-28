@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { DEFAULT_AGY_MODEL, DEFAULT_MAX_CONCURRENCY, DEFAULT_TIMEOUT_SEC } from './config.js';
 import type { AgentName, CallerName, JobRecord, JobStore, RequestSource } from './db.js';
-import { runAskAgent, runCrossVerify, runGenerateImage, type RunOutput } from './runners.js';
+import { abortToOutput, runAskAgent, runCrossVerify, runGenerateImage, type RunOutput } from './runners.js';
 import type { ClaudeAuth } from './runners.js';
 import {
   addUsage,
@@ -47,6 +47,8 @@ export interface EnqueueCrossVerifyRequest {
   /** Caller's own estimate; used only when the model is chosen automatically. */
   difficulty?: Difficulty;
   claim: string;
+  /** The user's own request, word for word. */
+  originalRequest?: string;
   cwd: string;
   files?: string[];
   diff?: string;
@@ -119,6 +121,8 @@ export class OrchestratorQueue extends EventEmitter {
   /** Time limit set in Settings, for requests that do not name one. */
   configuredTimeoutSec: () => number = () => DEFAULT_TIMEOUT_SEC;
   claudeAuth: () => ClaudeAuth = () => 'account';
+  /** Runs before each request to agy: null when its tool guard works, otherwise the reason to refuse. */
+  confirmGuard: () => Promise<string | null> = async () => null;
   /** Running requests the user has cancelled, so that no further attempt starts. */
   private readonly cancelled = new Set<string>();
 
@@ -190,7 +194,7 @@ export class OrchestratorQueue extends EventEmitter {
   }
 
   private verificationKey(target: AgentName, model: string, req: EnqueueCrossVerifyRequest): string | null {
-    return contentKey(target, model, req.claim, req.cwd || '', req.files, req.diff);
+    return contentKey(target, model, req.claim, req.cwd || '', req.files, req.diff, req.originalRequest);
   }
 
   /** How thorough a finished verification was, as an index in DIFFICULTIES. A fixed model meets any request. */
@@ -268,6 +272,7 @@ export class OrchestratorQueue extends EventEmitter {
       cwd: req.cwd || '',
       prompt: req.claim,
       claim: req.claim,
+      original_request: req.originalRequest?.trim() || null,
       files_json: hasFiles ? JSON.stringify(req.files) : null,
       diff_present: hasDiff ? 1 : 0,
       diff_text: hasDiff ? req.diff! : null,
@@ -513,6 +518,16 @@ export class OrchestratorQueue extends EventEmitter {
       },
     };
     const mayContinue = () => !this.shuttingDown && !this.cancelled.has(task.jobId);
+    if (task.target === 'antigravity') {
+      const startedAt = Date.now();
+      // The check is shared with other requests, so a cancelled one only stops waiting for it.
+      const stopped = new Promise<{ stopped: 'cancelled' | 'shutdown' }>((resolve) => {
+        control.registerAbort(async (reason = 'cancelled') => resolve({ stopped: reason }));
+      });
+      const guard = await Promise.race([stopped, this.confirmGuard().then((error) => ({ error }))]);
+      if ('stopped' in guard) return abortToOutput(guard.stopped, '', '', Date.now() - startedAt, null);
+      if (guard.error) throw new Error(guard.error);
+    }
     if (task.kind === 'image') {
       const generate = () => this.runners.runGenerateImage({
         jobId: task.jobId, model: task.model, prompt: task.req.prompt, aspect: task.aspect,
@@ -542,7 +557,7 @@ export class OrchestratorQueue extends EventEmitter {
     const run = (model: string, effort: string | undefined) =>
       task.kind === 'cross_verify'
         ? this.runners.runCrossVerify({
-            jobId: task.jobId, target: task.target, model, effort, claim: task.req.claim, cwd: task.req.cwd,
+            jobId: task.jobId, target: task.target, model, effort, claim: task.req.claim, originalRequest: task.req.originalRequest, cwd: task.req.cwd,
             files: task.req.files, diff: task.req.diff, timeoutSec: task.timeoutSec, claudeAuth, ...control,
           })
         : this.runners.runAskAgent({

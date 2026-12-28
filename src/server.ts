@@ -43,7 +43,7 @@ import {
   validateSettingsPatch,
   type OrchestratorSettings,
 } from './settings.js';
-import { fetchAgyUsage, fetchClaudeUsage, getAgyIsolationState, runQuickAgyIsolationTest } from './usage.js';
+import { confirmAgyGuard, fetchAgyUsage, fetchClaudeUsage, getAgyIsolationState, runQuickAgyIsolationTest } from './usage.js';
 
 function loadSettings(s: JobStore): OrchestratorSettings {
   return { ...DEFAULT_SETTINGS, ...(s.getSettings() as Partial<OrchestratorSettings>) };
@@ -67,6 +67,7 @@ queue.configuredModel = (kind, target) => {
 
 queue.configuredTimeoutSec = () => loadSettings(store).timeoutSec;
 queue.claudeAuth = () => loadSettings(store).claudeAuth;
+queue.confirmGuard = confirmAgyGuard;
 
 function readDifficulty(raw: unknown): Difficulty | undefined {
   return DIFFICULTIES.find((d) => d === raw);
@@ -815,6 +816,7 @@ const server = http.createServer(async (req, res) => {
         ? body.files.map((f) => (typeof f === 'string' ? f.trim() : '')).filter(Boolean)
         : undefined;
       const diff = typeof body.diff === 'string' ? body.diff : undefined;
+      const originalRequest = typeof body.originalRequest === 'string' ? body.originalRequest : undefined;
       const hasFiles = Boolean(files && files.length > 0);
       const hasDiff = Boolean(diff && diff.trim().length > 0);
 
@@ -876,6 +878,7 @@ const server = http.createServer(async (req, res) => {
           model,
           difficulty: readDifficulty(body.difficulty),
           claim,
+          originalRequest,
           cwd,
           files,
           diff,

@@ -19,6 +19,7 @@ You see every request, verdict, image and cost in one desktop app for Windows.
 ## What it does
 
 - **Cross-check:** send a claim with files or a diff. The other model answers with a verdict and a list of problems, each with file, line and evidence.
+- **Original request:** a check can include what you first asked for. The reviewer then judges the code against it, not only against the claim of the agent that wrote it.
 - **Ask:** get a second opinion without sharing files.
 - **Images:** Claude Code can ask Gemini for an image. It is saved in the local `output` folder.
 - **Automatic model choice:** local rules estimate the difficulty and pick the model, without an extra AI request. An inconclusive check is repeated once on the next level.
@@ -57,7 +58,7 @@ Start it. This opens the interface in your browser at `http://127.0.0.1:4747`:
 .\start.cmd
 ```
 
-Then open **Settings** and press **Test isolation**. Requests to Gemini stay blocked until this test passes. It sends three short requests to Gemini.
+Then open **Settings** and press **Test isolation**. Requests to Gemini stay blocked until this test passes. It sends three short requests to Gemini. After that, the app checks the guard once more before the first request to Gemini after each start, and once a day.
 
 ### Connect the agents
 
@@ -108,7 +109,7 @@ When 80% of a Claude limit is used, hard requests stay on Sonnet. You can also n
 
 - The server listens only on `127.0.0.1` and checks a local token, `Host` and `Origin`.
 - Files you send for a check go to Anthropic or Google, like any other request to them. Common secret files (`.env`, keys, credentials) and network paths are refused. This works on names and cannot find a secret inside a normal source file.
-- Gemini runs with a short list of allowed tools and a second guard, a `PreToolUse` hook. `agy` lets a tool run when its hook fails, so the isolation test must see the guard refuse something, not only that nothing leaked.
+- Gemini runs with a short list of allowed tools and a second guard, a `PreToolUse` hook. `agy` lets a tool run when its hook fails, so the isolation test must see the guard refuse something, not only that nothing leaked. The same proof is asked again after each start. Without it, nothing is sent to Gemini.
 - The API key is read from the environment only. It is never saved, shown or passed to Gemini, and a missing key never falls back to your subscription.
 - Claude runs without tools for small material, and with read-only tools for large material.
 - A request started by the orchestrator cannot start another one, so the agents cannot call each other in a loop.

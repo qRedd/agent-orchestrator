@@ -154,6 +154,7 @@ export function App() {
     cwd: string;
     filesText: string;
     diffText: string;
+    originalRequest?: string;
     promptText: string;
     aspect?: '1:1' | '16:9' | '9:16' | '4:3' | '3:4';
     filename?: string;
@@ -399,6 +400,7 @@ export function App() {
       cwd: preset?.cwd ?? '',
       filesText: preset?.filesText ?? '',
       diffText: preset?.diffText ?? '',
+      originalRequest: preset?.originalRequest,
       promptText: preset?.promptText ?? '',
       aspect: preset?.aspect,
       filename: preset?.filename,
@@ -417,6 +419,7 @@ export function App() {
       cwd: job.cwd || '',
       filesText: (job.files || []).join('\n'),
       diffText: job.diff_text || '',
+      originalRequest: job.original_request ?? undefined,
       promptText: job.type === 'cross_verify' ? (job.claim || job.prompt) : job.prompt,
       aspect: job.image_meta?.aspect,
       notice: job.diff_present && !job.diff_text ? 'The diff of the earlier request was not saved. Paste it again.' : null,
@@ -758,6 +761,7 @@ export function App() {
           initialCwd={formInit.cwd}
           initialFilesText={formInit.filesText}
           initialDiffText={formInit.diffText}
+          initialOriginalRequest={formInit.originalRequest}
           initialPromptText={formInit.promptText}
           initialAspect={formInit.aspect}
           initialFilename={formInit.filename}

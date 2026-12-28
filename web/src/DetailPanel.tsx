@@ -75,7 +75,8 @@ export function DetailPanel({ job, onClose, onCancel, onRerun, onDelete }: Detai
   const summary = job.structured_output?.summary || job.claim || job.prompt;
   /** The answer takes the place of the claim, so the claim is shown under it. */
   const claim = job.structured_output?.summary ? job.claim : null;
-  const longSummary = summary.length > 400 || (claim?.length ?? 0) > 400;
+  const original = job.original_request;
+  const longSummary = summary.length > 400 || (claim?.length ?? 0) > 400 || (original?.length ?? 0) > 400;
 
   const sortedIssues = useMemo(() => {
     const list = job.structured_output?.issues ?? [];
@@ -139,6 +140,12 @@ export function DetailPanel({ job, onClose, onCancel, onRerun, onDelete }: Detai
             <p className={`verdict-summary ${claim.length > 400 && !showAll ? 'clamped' : ''}`}>
               <span className="muted">Claim: </span>
               <InlineText text={claim} />
+            </p>
+          )}
+          {original && (
+            <p className={`verdict-summary ${original.length > 400 && !showAll ? 'clamped' : ''}`}>
+              <span className="muted">Original request: </span>
+              <InlineText text={original} />
             </p>
           )}
           {longSummary && (
