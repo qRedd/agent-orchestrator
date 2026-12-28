@@ -1,0 +1,8 @@
+node_modules/
+dist/
+data/
+output/
+tmp/
+*.log
+desktop/release/
+desktop/.profile/
